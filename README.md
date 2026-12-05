@@ -5,9 +5,9 @@ LINE Messaging APIを使用したAIボットアプリケーションです。Goo
 ## 機能内容
 
 1.  **LINE Bot機能**
-    - ユーザーからのテキストメッセージに対して、GPT-6-luna（デフォルト）を使用して応答を生成します。
+    - ユーザーからのテキストメッセージに対して、Gemini `gemini-3.5-flash-lite` を使用して応答を生成します。
     - LINEのクイックリプライを使用して、タイマートリガーの設定などのアクションを促します。
-    - ウェブ検索が必要と判断された場合、OpenAIのウェブ検索ツール（gpt-6-lunaなど）を使用して情報を取得し、回答に反映させます。
+    - ウェブ検索が必要と判断された場合、Gemini の Google 検索 grounding を使用して情報を取得し、回答に反映させます。
 
 2.  **スケジューリング機能（タイマートリガー）**
     - 特定の日時にボットからメッセージを送信するように予約できます。
@@ -25,19 +25,21 @@ LINE Messaging APIを使用したAIボットアプリケーションです。Goo
 
 - **Domain**: ボットのエンティティ、バリューオブジェクト、リポジトリインターフェース、ドメインサービス（プロンプト生成、コマンド判定など）を定義します。
 - **Application**: 外部からの入力（LINE Webhook、HTTPリクエスト）を処理し、ドメイン層を調整して結果を返却するアプリケーションサービスを配置します。
-- **Infrastructure**: Firestoreへの保存、OpenAI APIとの通信、LINE Messaging APIのクライアントなど、外部技術に依存する具体的な実装を配置します。
+- **Infrastructure**: Firestoreへの保存、Gemini APIとの通信、LINE Messaging APIのクライアントなど、外部技術に依存する具体的な実装を配置します。
 
 ### 技術スタック
 - **Language**: PHP 8.3/8.4
 - **Framework**: Google Cloud Functions Framework for PHP
 - **Database**: Google Cloud Firestore
-- **AI Integration**: OpenAI API (GPT-6-luna, Web Search)
+- **AI Integration**: Gemini API (`gemini-3.5-flash-lite`, Google 検索 grounding)
 - **Messaging**: LINE Messaging API
 - **View**: BladeOne, Bootstrap 5
 - **DI**: 独自実装の `Container` クラスによる依存注入
 
 ### エントリポイント
 - `index.php`: `main_http` (HTTPリクエスト処理) と `main_event` (CloudEvent/タイマー処理) のエントリポイントです。
+
+Gemini API キーは Google Cloud Secret Manager の `GEMINI_API_KEY_LINE_AI_BOT` からデプロイ時に環境変数として設定します。キーが未設定の場合、Gemini クライアントの初期化時にエラーになります。
 
 ## Julesへの指示
 - タスクを行う前に、AGENTS.mdを参照して、指示に従ってください。
