@@ -13,7 +13,8 @@ use App\Domain\Bot\Service\ChatPromptService;
 use App\Domain\Bot\Service\ChatService;
 use App\Domain\Bot\Service\WebSearchDomainService;
 use App\Domain\Bot\Service\CommandAndTriggerService;
-use App\Infrastructure\Gpt\OpenAiGptClient;
+use App\Infrastructure\Gemini\GeminiApiClient;
+use App\Infrastructure\Gpt\GeminiGptClient;
 use App\Infrastructure\Logger\Logger;
 use App\Infrastructure\Gcp\CloudFunctionUtils;
 use App\Infrastructure\Http\BotConfigController;
@@ -21,8 +22,7 @@ use App\Infrastructure\Http\LineWebhookController;
 use App\Infrastructure\Line\LineClient;
 use App\Infrastructure\Persistence\Firestore\FirestoreBotRepository;
 use App\Infrastructure\Persistence\Firestore\FirestoreConversationRepository;
-use App\Infrastructure\Search\OpenAIWebSearchTool;
-use OpenAI;
+use App\Infrastructure\Search\GeminiWebSearchTool;
 
 class Container
 {
@@ -31,9 +31,10 @@ class Container
     private ?ChatPromptService $chatPromptService = null;
     private ?ChatService $chatService = null;
     private ?WebSearchDomainService $webSearchDomainService = null;
-    private ?OpenAiGptClient $gptClient = null;
+    private ?GeminiApiClient $geminiApiClient = null;
+    private ?GeminiGptClient $gptClient = null;
     private ?CommandAndTriggerService $commandAndTriggerService = null;
-    private ?OpenAIWebSearchTool $webSearchTool = null;
+    private ?GeminiWebSearchTool $webSearchTool = null;
     private ?LineClient $lineClient = null;
     private ?Logger $logger = null;
 
@@ -89,17 +90,33 @@ class Container
         return $this->webSearchDomainService;
     }
 
-    private function getOpenAiApiKey(): string
+    private function getGeminiApiKey(): string
     {
-        return getenv("OPENAI_KEY_LINE_AI_BOT") ?: 'dummy';
+        $apiKey = getenv('GEMINI_API_KEY_LINE_AI_BOT');
+        if ($apiKey === false || trim($apiKey) === '') {
+            throw new \RuntimeException('GEMINI_API_KEY_LINE_AI_BOT environment variable is not set.');
+        }
+
+        return $apiKey;
     }
 
-    public function getGptClient(): OpenAiGptClient
+    private function getGeminiApiClient(): GeminiApiClient
+    {
+        if ($this->geminiApiClient === null) {
+            $this->geminiApiClient = new GeminiApiClient(
+                $this->getGeminiApiKey(),
+                'gemini-3.5-flash-lite',
+                $this->getLogger()
+            );
+        }
+
+        return $this->geminiApiClient;
+    }
+
+    public function getGptClient(): GeminiGptClient
     {
         if ($this->gptClient === null) {
-            $openaiApiKey = $this->getOpenAiApiKey();
-            $openaiClient = OpenAI::client($openaiApiKey);
-            $this->gptClient = new OpenAiGptClient($openaiClient, "gpt-6-luna", $this->getLogger());
+            $this->gptClient = new GeminiGptClient($this->getGeminiApiClient());
         }
         return $this->gptClient;
     }
@@ -112,19 +129,10 @@ class Container
         return $this->commandAndTriggerService;
     }
 
-    public function getWebSearchTool(): ?OpenAIWebSearchTool
+    public function getWebSearchTool(): GeminiWebSearchTool
     {
         if ($this->webSearchTool === null) {
-            $openaiApiKey = $this->getOpenAiApiKey();
-            if ($openaiApiKey !== 'dummy') {
-                $openaiClient = OpenAI::client($openaiApiKey);
-                try {
-                    $this->webSearchTool = new OpenAIWebSearchTool($openaiClient, "gpt-6-luna");
-                } catch (\Exception $e) {
-                    // Log error if needed, but return null as it's optional
-                    error_log("Failed to initialize WebSearchTool: " . $e->getMessage());
-                }
-            }
+            $this->webSearchTool = new GeminiWebSearchTool($this->getGeminiApiClient());
         }
         return $this->webSearchTool;
     }

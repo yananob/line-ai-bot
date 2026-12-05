@@ -1,4 +1,3 @@
 {
-    "openai_api_key": "YOUR_OPENAI_API_KEY",
-    "openai_search_model": "text-davinci-003"
+    "gemini_model": "gemini-3.5-flash-lite"
 }
