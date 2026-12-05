@@ -28,13 +28,17 @@
 | 変数名 | 説明 | 備考 |
 | :--- | :--- | :--- |
 | `APP_ENV` | 実行環境の指定。`production`, `test`, `development` のいずれか。 | デフォルト値はなしにする（設定の問題が分かりやすくなるよう）|
-| `OPENAI_KEY_XXXX` | OpenAI API のシークレットキー。 | `XXXX` はアプリごとに変える |
+| `GEMINI_API_KEY_XXXX` | Gemini API のシークレットキー。Google Cloud Secret Manager から取得します。 | `XXXX` はアプリごとに変える |
 | `K_SERVICE` | Cloud Functions のサービス名。 | URLの組み立てなどに使用 |
 | `LINE_TOKENS_N_TARGETS` | LINE 送信用トークンと送信先IDのマッピング（JSON形式）。 | 複数環境/複数Botのルーティング管理用 |
 
 ### 環境変数の取得方法
 
 原則として直接 `getenv()` を呼び出すのではなく、`src/AppConfig.php` 等を介して取得します。これにより、デフォルト値の設定や環境ごとのロジック変更を抽象化します。
+
+Gemini API キーはサービスごとに異なる Secret Manager のシークレットを使い、デプロイ設定で環境変数として注入します。キーが未設定または空の場合は、デフォルト値で代替せず例外を発生させます。たとえば `line-ai-bot` では `GEMINI_API_KEY_LINE_AI_BOT` を使います。
+
+Gemini API へのリクエスト本文は、デバッグできるようにログへ出力します。API キーはリクエスト本文に含めず、ログにも出力しないでください。
 
 ### LINE 送信設定 (`LINE_TOKENS_N_TARGETS`) の詳細
 

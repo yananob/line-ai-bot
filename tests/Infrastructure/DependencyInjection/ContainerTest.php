@@ -28,7 +28,8 @@ final class ContainerTest extends TestCase
     protected function setUp(): void
     {
         // 外部依存を避けるため、環境変数を設定
-        putenv("OPENAI_KEY_LINE_AI_BOT=dummy-key");
+        putenv('APP_ENV=test');
+        putenv("GEMINI_API_KEY_LINE_AI_BOT=dummy-key");
         putenv('LINE_TOKENS_N_TARGETS={"tokens": {"test": "token"}, "target_ids": {"test": "id"}}');
 
         $this->container = new Container();
@@ -89,6 +90,24 @@ final class ContainerTest extends TestCase
 
         $this->assertInstanceOf(GptInterface::class, $client1);
         $this->assertSame($client1, $client2);
+    }
+
+    public function test_getGptClient_throwsWhenGeminiApiKeyIsMissing(): void
+    {
+        $originalApiKey = getenv('GEMINI_API_KEY_LINE_AI_BOT');
+        putenv('GEMINI_API_KEY_LINE_AI_BOT');
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('GEMINI_API_KEY_LINE_AI_BOT environment variable is not set.');
+            (new Container())->getGptClient();
+        } finally {
+            if ($originalApiKey === false) {
+                putenv('GEMINI_API_KEY_LINE_AI_BOT');
+            } else {
+                putenv('GEMINI_API_KEY_LINE_AI_BOT=' . $originalApiKey);
+            }
+        }
     }
 
     public function test_getCommandAndTriggerService_returns_singleton(): void
