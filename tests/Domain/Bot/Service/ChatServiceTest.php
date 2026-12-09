@@ -44,7 +44,7 @@ final class ChatServiceTest extends TestCase
 
         $this->gptMock->method('getAnswer')->willReturnCallback(function($context, $message) {
             if ($context === Messages::PROMPT_JUDGE_WEB_SEARCH) {
-                return "いいえ";
+                return '{"needs_search": false}';
             }
             return "world";
         });
@@ -65,17 +65,13 @@ final class ChatServiceTest extends TestCase
             if ($context === Messages::PROMPT_JUDGE_WEB_SEARCH) {
                 return $gptJudgment;
             }
-            // クエリ最適化のコンテキストの場合
-            if (str_contains($context, 'あなたは検索エンジンのための最適な検索クエリ')) {
-                return "Optimized: " . $message;
-            }
             return "Final Answer";
         });
 
         if ($shouldSearch) {
             $this->webSearchMock->expects($this->once())
                 ->method('search')
-                ->with($this->equalTo("Optimized: search query"))
+                ->with($this->equalTo("search query"))
                 ->willReturn("Web info");
         } else {
             $this->webSearchMock->expects($this->never())->method('search');
@@ -89,9 +85,9 @@ final class ChatServiceTest extends TestCase
     public static function provideWebSearchJudgmentCases(): array
     {
         return [
-            'Normal Yes' => ["はい", true],
-            'Yes with whitespace' => [" はい \n", true],
-            'Normal No' => ["いいえ", false],
+            'Normal Yes' => ['{"needs_search": true}', true],
+            'Yes with whitespace' => [" {\"needs_search\": true} \n", true],
+            'Normal No' => ['{"needs_search": false}', false],
             'Other response' => ["わからない", false],
         ];
     }
@@ -104,9 +100,9 @@ final class ChatServiceTest extends TestCase
 
         $this->gptMock->method('getAnswer')->willReturnCallback(function($context, $message) {
             if ($context === Messages::PROMPT_JUDGE_WEB_SEARCH) {
-                return "はい";
+                return '{"needs_search": true}';
             }
-            if (str_contains($context, "Error: Web search tool is not configured properly or failed to initialize.")) {
+            if (str_contains($context, "最新情報は確認できていません")) {
                 return "Handled Error";
             }
             return "Normal Answer";

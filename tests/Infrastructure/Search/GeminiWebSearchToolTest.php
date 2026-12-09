@@ -25,7 +25,7 @@ final class GeminiWebSearchToolTest extends TestCase
 
                     return is_object($googleSearchTool)
                         && $options['json']['generationConfig']['maxOutputTokens'] === 400
-                        && str_contains($options['json']['contents'][0]['parts'][0]['text'], 'test query');
+                        && str_contains($options['json']['contents'][0]['parts'][0]['text'], '質問: test query');
                 })
             )
             ->willReturn(new Response(
