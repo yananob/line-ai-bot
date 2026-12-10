@@ -54,7 +54,7 @@ class GeminiGptClient implements GptInterface
         try {
             return $this->client->generateText($payload);
         } catch (BadResponseException $e) {
-            if ($useGoogleSearch && $e->getResponse()?->getStatusCode() === 429) {
+            if ($useGoogleSearch && $e->getResponse()->getStatusCode() === 429) {
                 return Messages::MESSAGE_GOOGLE_SEARCH_FAILED;
             }
 

@@ -150,30 +150,36 @@ class GeminiApiClient
     private function appendGroundingSources(string $answer, array $groundingMetadata): string
     {
         $searchQueries = [];
-        foreach (($groundingMetadata['webSearchQueries'] ?? []) as $query) {
-            if (is_string($query) && trim($query) !== '') {
-                $searchQueries[] = $this->singleLine($query);
+        $queries = $groundingMetadata['webSearchQueries'] ?? [];
+        if (is_array($queries)) {
+            foreach ($queries as $query) {
+                if (is_string($query) && trim($query) !== '' && count($searchQueries) < 5) {
+                    $searchQueries[] = $this->singleLine($query);
+                }
             }
         }
 
         $sources = [];
-        foreach (($groundingMetadata['groundingChunks'] ?? []) as $chunk) {
-            $web = is_array($chunk) ? ($chunk['web'] ?? null) : null;
-            if (!is_array($web) || !is_string($web['uri'] ?? null)) {
-                continue;
-            }
+        $chunks = $groundingMetadata['groundingChunks'] ?? [];
+        if (is_array($chunks)) {
+            foreach ($chunks as $chunk) {
+                $web = is_array($chunk) ? ($chunk['web'] ?? null) : null;
+                if (!is_array($web) || !is_string($web['uri'] ?? null)) {
+                    continue;
+                }
 
-            $uri = $web['uri'];
-            if (!in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true)) {
-                continue;
-            }
+                $uri = $web['uri'];
+                if (!in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                    continue;
+                }
 
-            $title = is_string($web['title'] ?? null) && trim($web['title']) !== ''
-                ? $this->singleLine($web['title'])
-                : $uri;
-            $sources[$uri] = $title;
-            if (count($sources) >= 5) {
-                break;
+                $title = is_string($web['title'] ?? null) && trim($web['title']) !== ''
+                    ? $this->singleLine($web['title'])
+                    : $uri;
+                $sources[$uri] = $title;
+                if (count($sources) >= 5) {
+                    break;
+                }
             }
         }
 

@@ -41,7 +41,7 @@ LINE Messaging APIを使用したAIボットアプリケーションです。Goo
 
 Gemini API キーは Google Cloud Secret Manager の `GEMINI_API_KEY_LINE_AI_BOT` からデプロイ時に環境変数として設定します。キーが未設定の場合、Gemini クライアントの初期化時にエラーになります。
 
-Google Search grounding は `gemini-3.5-flash-lite` と `v1beta` の `generateContent` API で利用します。Google の料金情報では、Gemini 3 以降の検索 grounding は月5,000件まで無料で、以降は検索リクエスト1,000件あたり14米ドルです。1回の回答リクエストで複数の検索クエリが実行される場合があるため、実際の請求額は利用状況と最新の料金表を確認してください。
+Google Search grounding は [`gemini-3.5-flash-lite`](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) と `v1beta` の `generateContent` API で利用します。Gemini が必要と判断した場合に検索が実行され、検索クエリごとに料金が発生します。Google の料金情報では、無料利用枠で grounding は利用できず、有料枠では Gemini 3 以降のモデル間で共有される月5,000件の無料検索リクエストを超えると、1,000件あたり14米ドルです。1回の回答リクエストで複数クエリが実行される場合もあるため、最新の[料金表](https://ai.google.dev/gemini-api/docs/pricing)を確認してください。
 
 ## 開発・検証
 
