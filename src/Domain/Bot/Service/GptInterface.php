@@ -12,5 +12,10 @@ interface GptInterface
      * @param array $options
      * @return string
      */
-    public function getAnswer(string $context, string $message, array $options = []): string;
+    public function getAnswer(
+        string $context,
+        string $message,
+        array $options = [],
+        bool $useGoogleSearch = false
+    ): string;
 }

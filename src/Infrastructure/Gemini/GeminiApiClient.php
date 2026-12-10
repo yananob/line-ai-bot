@@ -74,6 +74,11 @@ class GeminiApiClient
         }
 
         $answer = implode('', $texts);
+        $groundingMetadata = $responseData['candidates'][0]['groundingMetadata'] ?? null;
+        if (is_array($groundingMetadata)) {
+            $answer = $this->appendGroundingSources($answer, $groundingMetadata);
+        }
+
         if ($this->logger !== null) {
             $this->logger->log('Gemini Response: ' . $answer);
         }
@@ -104,6 +109,10 @@ class GeminiApiClient
                 $this->logError($status, $response, $attempt);
 
                 if ($status !== 429 || $attempt >= $this->maxRetries) {
+                    if ($status === 429 && $attempt >= $this->maxRetries && $this->usesGoogleSearch($payload)) {
+                        $this->logger?->log('Google Search grounding failed after retry limit (HTTP 429).');
+                    }
+
                     throw $e;
                 }
 
@@ -133,5 +142,72 @@ class GeminiApiClient
 
         $body = mb_substr((string)$response->getBody(), 0, 500);
         $this->logger->log("Gemini API error: status={$status}, retries={$retryCount}, body={$body}");
+    }
+
+    /**
+     * @param array<string, mixed> $groundingMetadata
+     */
+    private function appendGroundingSources(string $answer, array $groundingMetadata): string
+    {
+        $searchQueries = [];
+        foreach (($groundingMetadata['webSearchQueries'] ?? []) as $query) {
+            if (is_string($query) && trim($query) !== '') {
+                $searchQueries[] = $this->singleLine($query);
+            }
+        }
+
+        $sources = [];
+        foreach (($groundingMetadata['groundingChunks'] ?? []) as $chunk) {
+            $web = is_array($chunk) ? ($chunk['web'] ?? null) : null;
+            if (!is_array($web) || !is_string($web['uri'] ?? null)) {
+                continue;
+            }
+
+            $uri = $web['uri'];
+            if (!in_array(parse_url($uri, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                continue;
+            }
+
+            $title = is_string($web['title'] ?? null) && trim($web['title']) !== ''
+                ? $this->singleLine($web['title'])
+                : $uri;
+            $sources[$uri] = $title;
+            if (count($sources) >= 5) {
+                break;
+            }
+        }
+
+        $attribution = [];
+        if ($searchQueries !== []) {
+            $attribution[] = '【検索語】' . implode('、', array_unique($searchQueries));
+        }
+        if ($sources !== []) {
+            $attribution[] = "【出典】\n" . implode("\n", array_map(
+                static fn (string $title, string $uri): string => '- ' . $title . ': ' . $uri,
+                array_values($sources),
+                array_keys($sources)
+            ));
+        }
+
+        return $attribution === [] ? $answer : $answer . "\n\n" . implode("\n", $attribution);
+    }
+
+    private function singleLine(string $value): string
+    {
+        return preg_replace('/[\r\n]+/', ' ', trim($value)) ?? trim($value);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function usesGoogleSearch(array $payload): bool
+    {
+        foreach (($payload['tools'] ?? []) as $tool) {
+            if (is_array($tool) && array_key_exists('google_search', $tool)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

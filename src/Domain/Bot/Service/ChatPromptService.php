@@ -14,10 +14,9 @@ class ChatPromptService
      * @param Bot $bot
      * @param Conversation[] $conversations Array of Conversation entities
      * @param StringList $requests Bot's configured requests
-     * @param string|null $webSearchResults
      * @return string
      */
-    public function generateContext(Bot $bot, array $conversations, StringList $requests, ?string $webSearchResults = null): string
+    public function generateContext(Bot $bot, array $conversations, StringList $requests): string
     {
         $replacements = [
             "<bot/characteristics>" => $bot->getBotCharacteristics()->format(),
@@ -38,14 +37,6 @@ class ChatPromptService
         } else {
             $replacements["<title/recentConversations>"] = "【最近の会話内容】";
             $replacements["<recentConversations>"] = $this->convertConversationsToText($conversations);
-        }
-
-        if (empty($webSearchResults)) {
-            $replacements["<title/web_search_results>"] = "";
-            $replacements["<web_search_results>"] = "";
-        } else {
-            $replacements["<title/web_search_results>"] = "【Web検索結果】";
-            $replacements["<web_search_results>"] = $webSearchResults;
         }
 
         $result = Messages::CHAT_CONTEXT_TEMPLATE;
