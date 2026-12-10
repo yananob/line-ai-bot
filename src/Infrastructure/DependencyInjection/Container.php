@@ -84,7 +84,10 @@ class Container
         if ($this->webSearchDomainService === null) {
             $this->webSearchDomainService = new WebSearchDomainService(
                 $this->getGptClient(),
-                $this->getWebSearchTool()
+                $this->getWebSearchTool(),
+                function (string $message): void {
+                    $this->getLogger()->log($message);
+                }
             );
         }
         return $this->webSearchDomainService;

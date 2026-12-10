@@ -10,7 +10,6 @@ use App\Domain\Bot\Service\WebSearchDomainService;
 use App\Domain\Bot\Service\GptInterface;
 use App\Domain\Bot\Service\WebSearchInterface;
 use App\Domain\Bot\Messages;
-use Carbon\Carbon;
 
 final class WebSearchDomainServiceTest extends TestCase
 {
@@ -26,7 +25,7 @@ final class WebSearchDomainServiceTest extends TestCase
         $this->webSearchDomainService = new WebSearchDomainService($this->gptMock, $this->webSearchMock);
     }
 
-    public function test_検索が不要な場合はnullを返す(): void
+    public function test_検索が不要な場合は検索を呼ばずnullを返す(): void
     {
         $this->gptMock->expects($this->once())
             ->method('getAnswer')
@@ -34,86 +33,71 @@ final class WebSearchDomainServiceTest extends TestCase
                 $this->equalTo(Messages::PROMPT_JUDGE_WEB_SEARCH),
                 $this->equalTo("こんにちは")
             )
-            ->willReturn("いいえ");
+            ->willReturn('{"needs_search": false}');
 
         $this->webSearchMock->expects($this->never())->method('search');
 
-        $result = $this->webSearchDomainService->performWebSearchIfNeeded("こんにちは");
-        $this->assertNull($result);
+        $this->assertNull($this->webSearchDomainService->performWebSearchIfNeeded("こんにちは"));
     }
 
-    public function test_検索が必要な場合は最適化されたクエリを生成して検索を実行する(): void
+    public function test_検索が必要な場合は元の質問文で検索し追加のGPT呼び出しをしない(): void
     {
-        // 固定の現在日時を設定
-        Carbon::setTestNow(Carbon::create(2025, 1, 21, 12, 0, 0, 'Asia/Tokyo'));
-
-        $this->gptMock->expects($this->exactly(2))
-            ->method('getAnswer')
-            ->willReturnCallback(function (string $context, string $message) {
-                if ($context === Messages::PROMPT_JUDGE_WEB_SEARCH) {
-                    return "はい";
-                }
-
-                // 最適化クエリプロンプトに現在時刻が埋め込まれていることを検証
-                if (str_contains($context, Messages::PROMPT_GENERATE_WEB_SEARCH_QUERY) || str_contains($context, "2025年01月21日")) {
-                    return "東京 天気 2025年01月21日";
-                }
-
-                return "";
-            });
-
-        $this->webSearchMock->expects($this->once())
-            ->method('search')
-            ->with(
-                $this->equalTo("東京 天気 2025年01月21日"),
-                $this->equalTo(5)
-            )
-            ->willReturn("晴れ、最高気温10度");
-
-        $result = $this->webSearchDomainService->performWebSearchIfNeeded("今日の東京の天気を教えて");
-        $this->assertSame("晴れ、最高気温10度", $result);
-
-        Carbon::setTestNow(); // テスト用の現在日時をリセット
-    }
-
-    public function test_最適化されたクエリが空の場合は元のメッセージを使用する(): void
-    {
-        Carbon::setTestNow(Carbon::create(2025, 1, 21, 12, 0, 0, 'Asia/Tokyo'));
-
-        $this->gptMock->expects($this->exactly(2))
-            ->method('getAnswer')
-            ->willReturnCallback(function (string $context, string $message) {
-                if ($context === Messages::PROMPT_JUDGE_WEB_SEARCH) {
-                    return "はい";
-                }
-                // 空レスポンス
-                return "";
-            });
-
-        $this->webSearchMock->expects($this->once())
-            ->method('search')
-            ->with(
-                $this->equalTo("今日の東京の天気を教えて"),
-                $this->equalTo(5)
-            )
-            ->willReturn("晴れ、最高気温10度");
-
-        $result = $this->webSearchDomainService->performWebSearchIfNeeded("今日の東京の天気を教えて");
-        $this->assertSame("晴れ、最高気温10度", $result);
-
-        Carbon::setTestNow();
-    }
-
-    public function test_検索ツールが未設定の場合はエラーメッセージを返す(): void
-    {
-        $domainServiceWithoutTool = new WebSearchDomainService($this->gptMock, null);
-
         $this->gptMock->expects($this->once())
             ->method('getAnswer')
-            ->with(Messages::PROMPT_JUDGE_WEB_SEARCH)
-            ->willReturn("はい");
+            ->willReturn('{"needs_search": true}');
 
-        $result = $domainServiceWithoutTool->performWebSearchIfNeeded("今日の東京の天気を教えて");
-        $this->assertSame("Error: Web search tool is not configured properly or failed to initialize.", $result);
+        $this->webSearchMock->expects($this->once())
+            ->method('search')
+            ->with($this->equalTo("今日の東京の天気を教えて"), $this->equalTo(5))
+            ->willReturn("晴れ、最高気温10度");
+
+        $result = $this->webSearchDomainService->performWebSearchIfNeeded("今日の東京の天気を教えて");
+        $this->assertSame("晴れ、最高気温10度", $result);
+    }
+
+    /**
+     * @dataProvider unexpectedDecisionProvider
+     */
+    public function test_判定結果が想定外の形式の場合は検索しない(string $response): void
+    {
+        $this->gptMock->method('getAnswer')->willReturn($response);
+        $this->webSearchMock->expects($this->never())->method('search');
+
+        $this->assertNull($this->webSearchDomainService->performWebSearchIfNeeded("質問"));
+    }
+
+    public static function unexpectedDecisionProvider(): array
+    {
+        return [
+            'はい' => ['はい'],
+            '空' => [''],
+            'キー無し' => ['{"foo": true}'],
+            '文字列のbool' => ['{"needs_search": "true"}'],
+        ];
+    }
+
+    public function test_判定で例外が発生した場合は検索しない(): void
+    {
+        $this->gptMock->method('getAnswer')->willThrowException(new \RuntimeException('429'));
+        $this->webSearchMock->expects($this->never())->method('search');
+
+        $this->assertNull($this->webSearchDomainService->performWebSearchIfNeeded("質問"));
+    }
+
+    public function test_検索が失敗した場合は検索済みと誤認させないメッセージを返す(): void
+    {
+        $this->gptMock->method('getAnswer')->willReturn('{"needs_search": true}');
+        $this->webSearchMock->method('search')->willThrowException(new \RuntimeException('429'));
+
+        $result = $this->webSearchDomainService->performWebSearchIfNeeded("最新ニュース");
+        $this->assertSame(Messages::MESSAGE_WEB_SEARCH_FAILED, $result);
+    }
+
+    public function test_検索ツールが未設定の場合は失敗メッセージを返す(): void
+    {
+        $service = new WebSearchDomainService($this->gptMock, null);
+        $this->gptMock->method('getAnswer')->willReturn('{"needs_search": true}');
+
+        $this->assertSame(Messages::MESSAGE_WEB_SEARCH_FAILED, $service->performWebSearchIfNeeded("最新ニュース"));
     }
 }
