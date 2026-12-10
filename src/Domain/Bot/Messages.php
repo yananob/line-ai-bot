@@ -25,23 +25,7 @@ EOM;
 
     const SYSTEM_TIMER_INSTRUCTION = self::SYSTEM_TIMER_HINT . "\n以下のユーザーからの依頼内容を、あなたの設定された性格や口調に従って今まさに実行してください。\n依頼内容：";
 
-    const PROMPT_JUDGE_WEB_SEARCH = <<<EOM
-あなたはユーザーからのメッセージを分析するアシスタントです。
-ユーザーのメッセージに答えるためにWeb検索が必要かどうかだけを判定してください。
-
-判定基準：
-- 最新ニュース、時事情報、天気、現在の価格・料金・仕様など、最新情報が必要な質問は検索が必要です。
-- 最新の技術情報やAPI仕様など、変更される可能性がある情報は検索が必要です。
-- ユーザーが明示的にWeb検索を依頼した場合は検索が必要です。
-- 一般知識、概念説明、雑談、文章作成など、最新情報を必要としない質問は原則検索不要です。
-
-出力は次の形式のJSONのみとしてください。説明やコードブロックは含めないでください。
-{"needs_search": true}
-または
-{"needs_search": false}
-EOM;
-
-    const MESSAGE_WEB_SEARCH_FAILED = "Web検索を試みましたが失敗したため、最新情報は確認できていません。検索結果に基づく回答はできないため、最新情報を確認済みであるかのように回答せず、確認できていない旨を伝えた上で、既知の範囲で回答してください。";
+    const MESSAGE_GOOGLE_SEARCH_FAILED = "現在、Gemini APIの一時的な混雑により回答を生成できませんでした。Web検索も完了していないため、検索結果を確認した回答ではありません。時間をおいてもう一度お試しください。";
 
     const PROMPT_JUDGE_COMMAND = <<<EOM
 メッセージが、
@@ -118,9 +102,6 @@ EOM;
 
 <title/recentConversations>
 <recentConversations>
-
-<title/web_search_results>
-<web_search_results>
 
 【依頼事項の前提】
 <requests>

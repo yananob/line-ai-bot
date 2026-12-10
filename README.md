@@ -7,7 +7,7 @@ LINE Messaging APIを使用したAIボットアプリケーションです。Goo
 1.  **LINE Bot機能**
     - ユーザーからのテキストメッセージに対して、Gemini `gemini-3.5-flash-lite` を使用して応答を生成します。
     - LINEのクイックリプライを使用して、タイマートリガーの設定などのアクションを促します。
-    - ウェブ検索が必要と判断された場合、Gemini の Google 検索 grounding を使用して情報を取得し、回答に反映させます。
+    - 回答生成リクエストに Google 検索 grounding を設定し、Gemini が必要に応じて検索結果を回答に反映します。検索クエリと出典が返された場合は回答に表示します。
 
 2.  **スケジューリング機能（タイマートリガー）**
     - 特定の日時にボットからメッセージを送信するように予約できます。
@@ -40,6 +40,18 @@ LINE Messaging APIを使用したAIボットアプリケーションです。Goo
 - `index.php`: `main_http` (HTTPリクエスト処理) と `main_event` (CloudEvent/タイマー処理) のエントリポイントです。
 
 Gemini API キーは Google Cloud Secret Manager の `GEMINI_API_KEY_LINE_AI_BOT` からデプロイ時に環境変数として設定します。キーが未設定の場合、Gemini クライアントの初期化時にエラーになります。
+
+Google Search grounding は [`gemini-3.5-flash-lite`](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) と `v1beta` の `generateContent` API で利用します。Gemini が必要と判断した場合に検索が実行され、検索クエリごとに料金が発生します。Google の料金情報では、無料利用枠で grounding は利用できず、有料枠では Gemini 3 以降のモデル間で共有される月5,000件の無料検索リクエストを超えると、1,000件あたり14米ドルです。1回の回答リクエストで複数クエリが実行される場合もあるため、最新の[料金表](https://ai.google.dev/gemini-api/docs/pricing)を確認してください。
+
+## 開発・検証
+
+```bash
+# 静的解析
+./vendor/bin/phpstan analyze -c phpstan.neon
+
+# テスト
+./vendor/bin/phpunit tests --testdox
+```
 
 ## Julesへの指示
 - タスクを行う前に、AGENTS.mdを参照して、指示に従ってください。

@@ -68,4 +68,12 @@ final class GeminiApiClientTest extends TestCase
             $this->assertSame([], $sleeps);
         }
     }
+
+    public function test_groundingMetadataがない場合も通常の回答を返す(): void
+    {
+        $sleeps = [];
+        $client = $this->client([$this->ok()], $sleeps);
+
+        $this->assertSame('ok', $client->generateText(['contents' => []]));
+    }
 }
