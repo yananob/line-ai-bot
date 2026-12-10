@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Infrastructure\Gemini;
 
 use App\Infrastructure\Gemini\GeminiApiClient;
+use App\Infrastructure\Logger\Logger;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -66,6 +67,45 @@ final class GeminiApiClientTest extends TestCase
             $client->generateText(['contents' => []]);
         } finally {
             $this->assertSame([], $sleeps);
+        }
+    }
+
+    public function test_429エラー時に原因調査用の情報をログに出力する(): void
+    {
+        $loggedMessages = [];
+        $logger = $this->createMock(Logger::class);
+        $logger->expects($this->atLeastOnce())
+            ->method('log')
+            ->willReturnCallback(function (string $message) use (&$loggedMessages): void {
+                $loggedMessages[] = $message;
+            });
+        $response = new Response(
+            429,
+            ['Retry-After' => '7', 'x-goog-request-id' => 'request-123'],
+            '{"error":{"status":"RESOURCE_EXHAUSTED","message":"quota exceeded"}}'
+        );
+        $http = new Client(['handler' => HandlerStack::create(new MockHandler([
+            new ClientException('429', new Request('POST', 'x'), $response),
+        ]))]);
+        $client = new GeminiApiClient('secret-test-api-key', 'gemini-test-model', $logger, $http, 0);
+        $payload = ['tools' => [['google_search' => new \stdClass()]]];
+
+        try {
+            $client->generateText($payload);
+            $this->fail('Expected a 429 response to throw.');
+        } catch (ClientException) {
+            $errorLogs = array_values(array_filter(
+                $loggedMessages,
+                static fn(string $message): bool => str_contains($message, 'Gemini API error:')
+            ));
+
+            $this->assertCount(1, $errorLogs);
+            $this->assertStringContainsString('model=gemini-test-model', $errorLogs[0]);
+            $this->assertStringContainsString('google_search=true', $errorLogs[0]);
+            $this->assertStringContainsString('retry_after=7', $errorLogs[0]);
+            $this->assertStringContainsString('request_id=request-123', $errorLogs[0]);
+            $this->assertStringContainsString('RESOURCE_EXHAUSTED', $errorLogs[0]);
+            $this->assertStringNotContainsString('secret-test-api-key', implode("\n", $loggedMessages));
         }
     }
 
