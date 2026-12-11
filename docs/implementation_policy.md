@@ -39,6 +39,7 @@
 Gemini API キーはサービスごとに異なる Secret Manager のシークレットを使い、デプロイ設定で環境変数として注入します。キーが未設定または空の場合は、デフォルト値で代替せず例外を発生させます。たとえば `line-ai-bot` では `GEMINI_API_KEY_LINE_AI_BOT` を使います。
 
 Gemini API へのリクエスト本文は、デバッグできるようにログへ出力します。API キーはリクエスト本文に含めず、ログにも出力しないでください。
+APIエラー時はモデル名、Google Search grounding の有無、`Retry-After`、リクエストID、および応答本文（先頭2000文字）をログに出力し、エラー原因を調査できるようにします。
 
 ### LINE 送信設定 (`LINE_TOKENS_N_TARGETS`) の詳細
 

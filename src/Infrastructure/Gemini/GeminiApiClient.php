@@ -106,7 +106,7 @@ class GeminiApiClient
             } catch (BadResponseException $e) {
                 $response = $e->getResponse();
                 $status = $response->getStatusCode();
-                $this->logError($status, $response, $attempt);
+                $this->logError($status, $response, $attempt, $payload);
 
                 if ($status !== 429 || $attempt >= $this->maxRetries) {
                     if ($status === 429 && $attempt >= $this->maxRetries && $this->usesGoogleSearch($payload)) {
@@ -134,14 +134,20 @@ class GeminiApiClient
         return min(2 ** ($attempt + 1), self::MAX_RETRY_WAIT_SECONDS);
     }
 
-    private function logError(int $status, ResponseInterface $response, int $retryCount): void
+    private function logError(int $status, ResponseInterface $response, int $retryCount, array $payload): void
     {
         if ($this->logger === null) {
             return;
         }
 
-        $body = mb_substr((string)$response->getBody(), 0, 500);
-        $this->logger->log("Gemini API error: status={$status}, retries={$retryCount}, body={$body}");
+        $body = mb_substr((string)$response->getBody(), 0, 2000);
+        $googleSearch = $this->usesGoogleSearch($payload) ? 'true' : 'false';
+        $retryAfter = trim($response->getHeaderLine('Retry-After'));
+        $requestId = trim($response->getHeaderLine('x-goog-request-id'));
+        $this->logger->log(
+            "Gemini API error: model={$this->model}, status={$status}, retries={$retryCount}, " .
+            "google_search={$googleSearch}, retry_after={$retryAfter}, request_id={$requestId}, body={$body}"
+        );
     }
 
     /**
