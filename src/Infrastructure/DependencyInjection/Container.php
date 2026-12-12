@@ -11,7 +11,6 @@ use App\Application\CommandHandler\CommandHandlerFactory;
 use App\Domain\Bot\Bot;
 use App\Domain\Bot\Service\ChatPromptService;
 use App\Domain\Bot\Service\ChatService;
-use App\Domain\Bot\Service\WebSearchDomainService;
 use App\Domain\Bot\Service\CommandAndTriggerService;
 use App\Infrastructure\Gemini\GeminiApiClient;
 use App\Infrastructure\Gpt\GeminiGptClient;
@@ -22,7 +21,6 @@ use App\Infrastructure\Http\LineWebhookController;
 use App\Infrastructure\Line\LineClient;
 use App\Infrastructure\Persistence\Firestore\FirestoreBotRepository;
 use App\Infrastructure\Persistence\Firestore\FirestoreConversationRepository;
-use App\Infrastructure\Search\GeminiWebSearchTool;
 
 class Container
 {
@@ -30,11 +28,9 @@ class Container
     private ?FirestoreConversationRepository $conversationRepository = null;
     private ?ChatPromptService $chatPromptService = null;
     private ?ChatService $chatService = null;
-    private ?WebSearchDomainService $webSearchDomainService = null;
     private ?GeminiApiClient $geminiApiClient = null;
     private ?GeminiGptClient $gptClient = null;
     private ?CommandAndTriggerService $commandAndTriggerService = null;
-    private ?GeminiWebSearchTool $webSearchTool = null;
     private ?LineClient $lineClient = null;
     private ?Logger $logger = null;
 
@@ -72,22 +68,10 @@ class Container
             $this->chatService = new ChatService(
                 $this->getGptClient(),
                 $this->getConversationRepository(),
-                $this->getChatPromptService(),
-                $this->getWebSearchDomainService()
+                $this->getChatPromptService()
             );
         }
         return $this->chatService;
-    }
-
-    public function getWebSearchDomainService(): WebSearchDomainService
-    {
-        if ($this->webSearchDomainService === null) {
-            $this->webSearchDomainService = new WebSearchDomainService(
-                $this->getGptClient(),
-                $this->getWebSearchTool()
-            );
-        }
-        return $this->webSearchDomainService;
     }
 
     private function getGeminiApiKey(): string
@@ -127,14 +111,6 @@ class Container
             $this->commandAndTriggerService = new CommandAndTriggerService($this->getGptClient());
         }
         return $this->commandAndTriggerService;
-    }
-
-    public function getWebSearchTool(): GeminiWebSearchTool
-    {
-        if ($this->webSearchTool === null) {
-            $this->webSearchTool = new GeminiWebSearchTool($this->getGeminiApiClient());
-        }
-        return $this->webSearchTool;
     }
 
     public function getLineClient(): LineClient
